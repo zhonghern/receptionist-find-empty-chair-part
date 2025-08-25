@@ -1,0 +1,78 @@
+<launch>
+
+  <arg name="chairs_yaml"     default="/home/tey/catkin_ws/src/realsense/chairs.yaml"/>
+  <arg name="world_frame"     default="map"/>
+  <arg name="robot_frame"     default="base_link"/>
+  <arg name="cmd_vel"         default="/mobile_base/commands/velocity"/>
+
+  <arg name="camera_index"    default="0"/>
+  <arg name="show_viz"        default="true"/>
+
+  <!-- Set cli_interactive:=false and cli_mode:=turn1|turn2 to auto-run once -->
+  <arg name="cli_interactive" default="true"/>
+  <arg name="cli_mode"        default="turn2"/>
+ 
+  <node pkg="realsense" type="laptop_spin.py" name="yolo_spin_webcam" output="screen" respawn="true">
+    <param name="model"          value="yolov8n.pt"/>
+    <param name="min_conf"       value="0.60"/>
+    <param name="cmd_vel_topic"  value="$(arg cmd_vel)"/>
+    <param name="scan_speed"     value="0.35"/>
+    <param name="align_kp"       value="1.0"/>
+    <param name="align_w_max"    value="0.6"/>
+    <param name="deadband_deg"   value="4.0"/>
+    <param name="stable_frames"  value="8"/>
+    <param name="imgsz"          value="640"/>
+    <param name="show_viz"       value="$(arg show_viz)"/>
+    <param name="camera_index"   value="$(arg camera_index)"/>
+    <param name="hfov_deg"       value="60.0"/>
+  </node>
+
+  <node pkg="realsense" type="label_marker_intersect.py" name="label_and_intersect" output="screen" respawn="true">
+    <param name="yaml_file"   value="$(arg chairs_yaml)"/>
+    <param name="world_frame" value="$(arg world_frame)"/>
+    <param name="robot_frame" value="$(arg robot_frame)"/>
+    <param name="ray_length"  value="1.5"/>
+  </node>
+
+  <node pkg="realsense" type="face_empty_chair.py" name="face_empty_chair" output="screen" respawn="true">
+    <param name="yaml_file"              value="$(arg chairs_yaml)"/>
+    <param name="world_frame"            value="$(arg world_frame)"/>
+    <param name="robot_frame"            value="$(arg robot_frame)"/>
+    <param name="cmd_vel_topic"          value="$(arg cmd_vel)"/>
+    <param name="policy"                 value="ordered"/>  <!-- or round_robin -->
+    <param name="deadband_deg"           value="4.0"/>
+    <param name="align_kp"               value="1.2"/>
+    <param name="align_w_max"            value="0.6"/>
+    <param name="stable_frames"          value="8"/>
+    <param name="send_stop_before_face"  value="true"/>
+  </node>
+
+
+  <!-- Interactive: opens xterm for manual 'turn1' / 'turn2' inputs -->
+  <node if="$(arg cli_interactive)"
+        pkg="realsense" type="instruction.py" name="rotator_turn_cli" output="screen"
+        launch-prefix="xterm -e">
+    <param name="control_topic"        value="/rotator/control"/>
+    <param name="status_topic"         value="/rotator/status"/>
+    <param name="wait_timeout_sec"     value="120.0"/>
+    <param name="hold_after_lock_sec"  value="0.2"/>
+    <param name="detect_status"        value="person_detected"/>
+    <param name="send_stop_on_success" value="true"/>
+  </node>
+
+  <!-- One-shot: auto-runs 'turn1' or 'turn2' then exits -->
+  <node unless="$(arg cli_interactive)"
+        pkg="realsense" type="instruction.py" name="rotator_turn_cli_once" output="screen"
+        args="$(arg cli_mode)">
+    <param name="control_topic"        value="/rotator/control"/>
+    <param name="status_topic"         value="/rotator/status"/>
+    <param name="wait_timeout_sec"     value="120.0"/>
+    <param name="hold_after_lock_sec"  value="0.2"/>
+    <param name="detect_status"        value="person_detected"/>
+    <param name="send_stop_on_success" value="true"/>
+  </node>
+
+  <node pkg="map_server" type="map_server" name="map_server"
+          args="/home/tey/catkin_ws/src/realsense/lab.yaml" />
+
+</launch>

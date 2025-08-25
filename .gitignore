@@ -1,0 +1,23 @@
+# ROS / catkin
+
+build/
+devel/
+install/
+logs/
+log/
+.catkin_tools/
+CMakeFiles/
+CMakeCache.txt
+*.pyc
+__pycache__/
+# IDE/editor
+
+.vscode/
+.idea/
+*.swp
+*~
+# Large data you shouldn't version
+
+*.bag
+*.bag.active
+*.bag.tmp
